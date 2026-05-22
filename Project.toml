@@ -1,0 +1,5 @@
+[deps]
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+GeoTables = "e502b557-6362-48c1-8219-d30d308dcdb0"
+LibGEOS = "d23a6b08-a567-52f5-964f-29f3cadc47d4"
+Meshes = "eacbb407-ea5a-433e-ab97-5258b1ca43fa"

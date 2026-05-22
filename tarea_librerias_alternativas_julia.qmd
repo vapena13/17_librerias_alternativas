@@ -1,0 +1,90 @@
+---
+title: "Librerías alternativas y ecosistemas secundarios en análisis espacial vectorial"
+author: "Viviana Andrea Peña Gonzalez"
+format:
+  html:
+    toc: true
+    number-sections: true
+  pdf:
+    toc: true
+    number-sections: true
+lang: es
+---
+
+# Introducción
+
+Este documento desarrolla el capítulo 17, dedicado a librerías alternativas y ecosistemas secundarios para análisis espacial vectorial. El objetivo no es reemplazar la ruta principal del curso, sino reconocer en qué casos puede ser útil trabajar con paquetes alternativos del ecosistema JuliaGeo, especialmente LibGEOS.jl y GeoTables.jl.
+
+Durante los capítulos anteriores se trabajó una ruta troncal basada en geopandas y shapely en Python, sf en R y ArchGDAL en Julia. En este capítulo se revisa una ruta complementaria: LibGEOS.jl para geometría pura y GeoTables.jl para integrar geometría y atributos en flujos de trabajo más cercanos a la geoestadística.
+
+![Relación entre ruta troncal y ecosistemas alternativos](figures/ecosistema_julia_geo.png)
+
+# LibGEOS.jl como motor de geometría pura
+
+LibGEOS.jl es una envoltura directa del motor GEOS. Su función principal no es leer archivos masivos ni administrar sistemas de referencia, sino ejecutar operaciones geométricas y topológicas en memoria. Por esa razón, puede ser conveniente cuando el problema está centrado en cálculo geométrico puro, por ejemplo buffers, áreas, relaciones espaciales o pruebas sobre geometrías ya cargadas.
+
+```julia
+using LibGEOS
+
+plaza_bolivar = LibGEOS.readgeom("POINT (-74.076 4.598)")
+println("Tipo de geometría: ", typeof(plaza_bolivar))
+
+buffer_plaza = LibGEOS.buffer(plaza_bolivar, 0.005)
+println("Área euclidiana calculada por GEOS: ", LibGEOS.area(buffer_plaza))
+```
+
+![Buffer matemático calculado alrededor de un punto](figures/buffer_libgeos_plaza.png)
+
+El punto crítico es que LibGEOS no interpreta unidades cartográficas por sí mismo. Si las coordenadas están en grados, un buffer de 0.005 se interpreta como una distancia matemática en grados, no como metros. Para análisis territorial formal, primero se debe trabajar en un CRS proyectado apropiado o usar una librería que gestione explícitamente la referencia espacial.
+
+# GeoTables.jl y estructura tabular espacial
+
+GeoTables.jl ofrece una forma alternativa de representar tablas espaciales en Julia. En lugar de asumir una estructura equivalente a GeoDataFrame, este ecosistema separa los atributos y el dominio espacial mediante Meshes.jl. Esta decisión de diseño se ajusta a flujos de trabajo geoestadísticos, modelado de recursos naturales, mallas y análisis espacial numérico.
+
+```julia
+import Pkg
+Pkg.add(["GeoTables", "Meshes", "DataFrames"])
+
+using GeoTables, Meshes, DataFrames
+
+df = DataFrame(
+    Ciudad = ["Bogotá", "Medellín", "Cali"],
+    Pob_Millones = [7.9, 2.5, 2.2]
+)
+
+puntos = [
+    Meshes.Point(-74.08, 4.60),
+    Meshes.Point(-75.56, 6.25),
+    Meshes.Point(-76.52, 3.42)
+]
+
+gt = georef(df, puntos)
+println(gt)
+println(values(gt))
+```
+
+![Ejemplo conceptual de tabla espacial con atributos y geometría](figures/geotable_ciudades.png)
+
+# Comparación entre ecosistemas
+
+| Criterio | ArchGDAL.jl + DataFrames | LibGEOS.jl | GeoTables.jl + Meshes |
+|---|---|---|---|
+| Enfoque | SIG general e interoperable | Topología y geometría pura | Geoestadística y dominios espaciales |
+| Lectura de archivos | Fuerte | No es su objetivo principal | Depende del flujo de entrada |
+| CRS y reproyección | Integrado mediante GDAL/PROJ | No gestiona CRS | Depende del dominio definido |
+| Operaciones geométricas | Amplias | Especializadas y directas | Integradas al modelo de mallas |
+| Uso recomendado | Shapefiles, GeoPackage, PostGIS, flujos SIG | Cálculo topológico en memoria | Kriging, meshing, recursos naturales |
+
+# Discusión técnica
+
+La ruta alternativa no debe entenderse como superior a la ruta troncal. Su utilidad depende del problema. Para una tarea de SIG aplicada, como leer capas oficiales, reproyectar datos a MAGNA-SIRGAS, exportar GeoPackage o cruzar datos con PostGIS, ArchGDAL sigue siendo la opción más estable e interoperable dentro de Julia.
+
+En cambio, si el problema ya tiene geometrías en memoria y requiere muchas operaciones topológicas repetitivas, LibGEOS puede simplificar el flujo. Para análisis geoestadísticos o mallas espaciales, GeoTables y Meshes pueden resultar más coherentes porque modelan el espacio como un dominio sobre el cual se asocian atributos.
+
+# Conclusiones
+
+El ecosistema JuliaGeo no depende de una sola librería. ArchGDAL, LibGEOS y GeoTables responden a necesidades distintas. ArchGDAL es adecuado para interoperabilidad SIG; LibGEOS, para geometría pura; y GeoTables, para flujos geoestadísticos y dominios espaciales estructurados.
+
+La decisión técnica debe basarse en el tipo de operación. Si se requiere lectura, escritura, CRS y compatibilidad con formatos de la industria, conviene mantener ArchGDAL. Si se requiere cálculo topológico intensivo sin archivos ni reproyecciones, LibGEOS es una alternativa directa. Si el flujo se orienta a modelado espacial, mallas o interpolación, GeoTables puede ofrecer una estructura más apropiada.
+
+En términos metodológicos, esta revisión muestra que la interoperabilidad no depende únicamente del lenguaje usado, sino de reconocer qué motor resuelve cada parte del flujo: GDAL/OGR para archivos, GEOS para geometría, PROJ para proyecciones y paquetes de alto nivel para organizar los datos.
